@@ -1,155 +1,129 @@
 <!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
-    <meta charset="utf-8" name="viewport" content="width=device-width, initial-scale=1.0 shrink-to-fit=no">
-    <title>Форма ввода текста</title>
-    <style>
-        input[type="text"] {
-            width: 80%;
-            padding: 8px;
-            margin-bottom: 10px;
-        }
-        p, div {
-            font-size: 12px;
-        }
-        button {
-                padding: 5px 10px;
-                border-radius: 5px;
-                font-size: 14px;
-                cursor: pointer;
-                transition: background-color 0.3s, color 0.3s;
-                width: 100%;
-                border: 1px solid #aaa;
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Торсионный контраст текста</title>
+<link rel="stylesheet" href="wave.css">
 </head>
 <body>
-<button onclick="window.location.href = 'https://meweryk.github.io/az-book-ved/';">Книга знаков</button><br>
-<button onclick="window.location.href = 'https://meweryk.github.io/Wave-of-land/index.html';">Частоты планет</button><br>
-<button onclick="window.location.href = 'https://meweryk.github.io/Wave-of-land/spectr.html';">Частоты трезвучий</button><br>
-<button onclick="window.location.href = 'https://meweryk.github.io/midi/index.html';">Двухканальный генератор частот</button><br>
-<hr>
-<h2>Введите текст:</h2>
+<div class="page">
+  <aside class="side panel">
+    <nav class="nav" aria-label="Проекты">
+      <a href="https://meweryk.github.io/midi/index.html">MIDI Колокола</a>
+      <a href="https://meweryk.github.io/Wave-of-land/index.html">Частоты планет</a>
+      <a href="https://meweryk.github.io/Wave-of-land/spectr.html">Частоты трезвучий</a>
+      <a href="https://meweryk.github.io/az-book-ved/">Книга знаков</a>
+      <a href="index.html" aria-current="page">Торсионный контраст текста</a>
+    </nav>
+    <h1>Торсионный контраст текста</h1>
+    <p>Анализ торсионного контраста символьной части текста по форме (влияние формы знаков, углов и изгибов), без учёта смысловой нагрузки. Построен по таблице данных, полученных в результате лабораторных исследований торсиметром В.Т. Шкатова ТСМ-021.</p>
+    <p>Воспринимаются только буквы кириллицы. Знаки препинания, цифры и иностранный алфавит игнорируются.</p>
 
-<p>Анализ торсионного контраста символьной части текста по форме (влияние формы знаков, углов и изгибов), без учёта смысловой нагрузки. Построен по таблице данных, полученных в результате лабораторных исследований торсиметром В.Т. Шкатова ТСМ-021</p>
-<p>Воспринимаются только символы кирилицы. Знаки препинания и иностранный алфавит игнорируются.</p>
+    <h2><label for="text">Введите текст:</label></h2>
+    <textarea id="text" spellcheck="false" placeholder="Например: Мир дому твоему"></textarea>
+    <button id="clear" class="btn" type="button">Очистить</button>
 
-<form oninput="updateOutput()">
-    <label for="text">Текст:</label>
-    <input type="text" id="text" name="text">
-    <!--<input type="submit" value="Отправить">-->
-    <button type="button" onclick="clearForm()">Очистить</button>
-</form> 
+    <div class="legend">
+      <h2 style="margin-top:12px">Значения букв</h2>
+      <div id="legend"></div>
+    </div>
+  </aside>
 
-<div id="result"></div>
-
- <!--<button type="button" onclick="clearForm()">Очистить</button>-->
+  <main class="panel" aria-live="polite">
+    <h2>Результат</h2>
+    <div class="summary">
+      <div class="stat" id="statSpin"><span>Буквенная символика</span><b id="spin">—</b></div>
+      <div class="stat"><span>Сумма значений</span><b id="total">0</b></div>
+      <div class="stat"><span>Букв учтено</span><b id="letters">0</b></div>
+    </div>
+    <div class="meter" aria-hidden="true"><i id="needle" style="left:50%"></i></div>
+    <div class="meter-labels"><span>левый спин</span><span>нейтрально</span><span>правый спин</span></div>
+    <div class="table-wrap" style="margin-top:14px">
+      <table>
+        <thead><tr><th>Буква</th><th>Значение</th><th>Раз</th><th>Вклад</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div id="empty" class="empty">Начните вводить текст — подсчёт идёт сразу.</div>
+    </div>
+  </main>
+</div>
 
 <script>
-  function updateOutput() {
-    var inputText = document.getElementById('text').value.toUpperCase();
-    var lettersArray = inputText.split('');
-    var letterCounts = {};
+  // Значение каждой буквы по таблице торсиметра
+  var VALUES = {};
+  [
+    [-3, 'АФ'], [-2, 'КМНПУЮ'], [-1, 'ГЕИЛ'], [0, 'БРЬЩЯ'],
+    [1, 'ДЦШЭ'], [2, 'ТХЪЫЙ'], [3, 'ЁЖЗ'], [4, 'ВЧ'], [5, 'С'], [6, 'О']
+  ].forEach(function (g) { g[1].split('').forEach(function (ch) { VALUES[ch] = g[0]; }); });
 
-    lettersArray.forEach(function(letter) {
-      if (letterCounts.hasOwnProperty(letter)) {
-        letterCounts[letter] += 1;
-      } else {
-        letterCounts[letter] = 1;
-      }
+  var textEl = document.getElementById('text');
+
+  function cell(text, cls) {
+    var td = document.createElement('td');
+    td.textContent = text;
+    if (cls) td.className = cls;
+    return td;
+  }
+  function signCls(v) { return v > 0 ? 'pos' : v < 0 ? 'neg' : ''; }
+  function signed(v) { return v > 0 ? '+' + v : String(v); }
+
+  function updateOutput() {
+    var counts = {}, order = [], total = 0, letters = 0;
+    textEl.value.toUpperCase().split('').forEach(function (ch) {
+      if (!(ch in VALUES)) return;                 // раньше учитывались и пробелы, и знаки препинания
+      if (!counts[ch]) { counts[ch] = 0; order.push(ch); }
+      counts[ch]++;
+      letters++;
+      total += VALUES[ch];
     });
 
-    var totalCount = 0;
-    var output = '';
-    var symbolica = '';
+    var rows = document.getElementById('rows');
+    rows.textContent = '';
+    order.sort(function (a, b) { return Math.abs(VALUES[b] * counts[b]) - Math.abs(VALUES[a] * counts[a]); });
+    order.forEach(function (ch) {
+      var tr = document.createElement('tr');
+      var contrib = VALUES[ch] * counts[ch];
+      tr.appendChild(cell(ch, 'letter'));
+      tr.appendChild(cell(signed(VALUES[ch]), signCls(VALUES[ch])));
+      tr.appendChild(cell(counts[ch]));
+      tr.appendChild(cell(signed(contrib), signCls(contrib)));
+      rows.appendChild(tr);
+    });
+    document.getElementById('empty').hidden = order.length > 0;
 
-    // Формируем строку вывода
-    for (var letter in letterCounts) {
-      if (letterCounts.hasOwnProperty(letter)) {
-        var count = letterCounts[letter];
-        var value = 0;
-
-        // Определяем числовое значение буквы
-        switch (letter) {
-          case 'А':
-          case 'Ф':
-            value = -3;
-            break;
-          case 'К':
-          case 'М':
-          case 'Н':
-          case 'П':
-          case 'У':
-          case 'Ю':
-            value = -2;
-            break;
-          case 'Г':
-          case 'Е':
-          case 'И':
-          case 'Л':
-            value = -1;
-            break;
-          case 'Б':
-          case 'Р':
-          case 'Ь':
-          case 'Щ':
-          case 'Я':
-            value = 0;
-            break;
-          case 'Д':
-          case 'Ц':
-          case 'Ш':
-          case 'Э':
-            value = 1;
-            break;
-          case 'Т':
-          case 'Х':
-          case 'Ъ':
-          case 'Ы':
-          case 'Й':
-            value = 2;
-            break;
-          case 'Ё':
-          case 'Ж':
-          case 'З':
-            value = 3;
-            break;
-          case 'В':
-          case 'Ч':
-            value = 4;
-            break;
-          case 'С':
-            value = 5;
-            break;
-          case 'О':
-            value = 6;
-            break;
-        }
-
-        totalCount += value * count;
-        output += '"' + letter + '" - ' + count + ' раз: ' + (value * count) + ',<br> ';
-      }
-    }
-
-    // Определяем символику
-    if (totalCount > 0) {
-        symbolica = 'имеет правый спин';
-    } else if (totalCount < 0) {
-        symbolica = 'имеет левый спин';
-    } else {
-        symbolica = 'нейтральна';
-    }
-
-    // Обновляем вывод
-    document.getElementById('result').innerHTML = output + 'Суммарный подсчет числовых значений всех букв: ' + totalCount + '<br>';
-    document.getElementById('result').innerHTML += 'Буквенная символика текста: ' + symbolica;
+    var spin = total > 0 ? 'правый спин' : total < 0 ? 'левый спин' : 'нейтральна';
+    document.getElementById('spin').textContent = letters ? spin : '—';
+    document.getElementById('statSpin').className = 'stat' + (total > 0 ? ' right' : total < 0 ? ' left' : '');
+    document.getElementById('total').textContent = signed(total);
+    document.getElementById('letters').textContent = letters;
+    // стрелка: средний вклад на букву от -3 до +6 → положение на шкале (0 — посередине)
+    var avg = letters ? total / letters : 0;
+    var pos = avg >= 0 ? 50 + 50 * Math.min(1, avg / 6) : 50 - 50 * Math.min(1, -avg / 3);
+    document.getElementById('needle').style.left = pos + '%';
   }
 
-  function clearForm() {
-    document.getElementById('text').value = '';
-    document.getElementById('result').innerHTML = '';
-  }
+  textEl.addEventListener('input', updateOutput);
+  document.getElementById('clear').addEventListener('click', function () {
+    textEl.value = '';
+    updateOutput();
+    textEl.focus();
+  });
+
+  // Легенда значений
+  var groups = {};
+  Object.keys(VALUES).forEach(function (ch) { (groups[VALUES[ch]] = groups[VALUES[ch]] || []).push(ch); });
+  var legend = document.getElementById('legend');
+  Object.keys(groups).map(Number).sort(function (a, b) { return a - b; }).forEach(function (v) {
+    var line = document.createElement('div');
+    var code = document.createElement('code');
+    code.textContent = signed(v);
+    line.appendChild(code);
+    line.appendChild(document.createTextNode(' ' + groups[v].join(' ')));
+    legend.appendChild(line);
+  });
+
+  updateOutput();
 </script>
-
 </body>
-  </html
+</html>
